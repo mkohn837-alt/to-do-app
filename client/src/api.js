@@ -1,5 +1,12 @@
+let onSessionExpired = () => {};
+
+/** Called when a signed-in request is rejected because the session is no longer valid. */
+export function setSessionExpiredHandler(handler) {
+  onSessionExpired = handler;
+}
+
 async function request(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`/api/auth${path}`, {
+  const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
@@ -7,6 +14,8 @@ async function request(path, { method = 'GET', body } = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // On /auth routes a 401 just means "not logged in" or "wrong password".
+    if (res.status === 401 && !path.startsWith('/auth/')) onSessionExpired();
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
     throw err;
@@ -15,8 +24,16 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
-  me: () => request('/me'),
-  signup: (email, password) => request('/signup', { method: 'POST', body: { email, password } }),
-  login: (email, password) => request('/login', { method: 'POST', body: { email, password } }),
-  logout: () => request('/logout', { method: 'POST', body: {} }),
+  me: () => request('/auth/me'),
+  signup: (email, password) =>
+    request('/auth/signup', { method: 'POST', body: { email, password } }),
+  login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
+  logout: () => request('/auth/logout', { method: 'POST', body: {} }),
+  boards: {
+    list: () => request('/boards'),
+    get: (id) => request(`/boards/${encodeURIComponent(id)}`),
+    create: (values) => request('/boards', { method: 'POST', body: values }),
+    update: (id, changes) => request(`/boards/${id}`, { method: 'PATCH', body: changes }),
+    remove: (id) => request(`/boards/${id}`, { method: 'DELETE' }),
+  },
 };

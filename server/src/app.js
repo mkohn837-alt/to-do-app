@@ -1,6 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createAuth } from './auth.js';
+import { createBoardsRouter } from './boards.js';
 
 export function createApp({ db, jwtSecret, secureCookies = false, rateLimitMax }) {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp({ db, jwtSecret, secureCookies = false, rateLimitMax }
 
   const auth = createAuth({ db, jwtSecret, secureCookies, rateLimitMax });
   app.use('/api/auth', auth.router);
+  app.use('/api/boards', createBoardsRouter({ db, requireAuth: auth.requireAuth }));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
