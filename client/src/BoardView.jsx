@@ -10,16 +10,18 @@ export default function BoardView() {
   const { id } = useParams();
   const [board, setBoard] = useState(null);
   const [lists, setLists] = useState([]);
+  const [cards, setCards] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
     setBoard(null);
     setError('');
-    Promise.all([api.boards.get(id), api.lists.list(id)])
-      .then(([{ board }, { lists }]) => {
+    Promise.all([api.boards.get(id), api.lists.list(id), api.cards.list(id)])
+      .then(([{ board }, { lists }, { cards }]) => {
         if (!active) return;
         setLists(lists);
+        setCards(cards);
         setBoard(board);
       })
       .catch((err) => active && setError(err.message));
@@ -38,7 +40,14 @@ export default function BoardView() {
       <main className="workspace-body">
         {error && <div className="alert" role="alert">{error}</div>}
         {!board && !error && <p className="muted">Loading board…</p>}
-        {board && <BoardLists key={board.id} boardId={board.id} initialLists={lists} />}
+        {board && (
+          <BoardLists
+            key={board.id}
+            boardId={board.id}
+            initialLists={lists}
+            initialCards={cards}
+          />
+        )}
       </main>
     </div>
   );

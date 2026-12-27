@@ -24,6 +24,8 @@ export const COVER_COLORS = ['blue', 'teal', 'green', 'orange', 'red', 'pink', '
 export const DEFAULT_COVER_COLOR = 'blue';
 export const MAX_BOARD_TITLE = 100;
 export const MAX_LIST_TITLE = 100;
+export const MAX_CARD_TITLE = 200;
+export const MAX_CARD_DESCRIPTION = 2000;
 
 /** Parses a row id from a URL segment; returns null if it can't be one. */
 export function parseId(value) {
@@ -38,6 +40,35 @@ export function validateBoardTitle(title) {
 /** Returns an error message, or null if the list title is acceptable. */
 export function validateListTitle(title) {
   return validateTitle(title, 'List title', MAX_LIST_TITLE);
+}
+
+/** Returns an error message, or null if the card title is acceptable. */
+export function validateCardTitle(title) {
+  return validateTitle(title, 'Card title', MAX_CARD_TITLE);
+}
+
+/** Returns an error message, or null if the description is acceptable. It may be left out or null. */
+export function validateCardDescription(description) {
+  if (description === undefined || description === null) return null;
+  if (typeof description !== 'string') return 'Card description must be text.';
+  if (description.trim().length > MAX_CARD_DESCRIPTION) {
+    return `Card description must be at most ${MAX_CARD_DESCRIPTION} characters.`;
+  }
+  return null;
+}
+
+/** Returns an error message, or null if the position is a whole number from 0 to last. */
+export function validatePosition(position, last) {
+  return Number.isInteger(position) && position >= 0 && position <= last
+    ? null
+    : `Position must be a whole number from 0 to ${last}.`;
+}
+
+/** The board comes from the URL and its owner from the session; the body can't change either. */
+export function validateNoTransfer(body, label) {
+  return body.board_id !== undefined || body.owner_id !== undefined
+    ? `A ${label} cannot be moved to another board or owner.`
+    : null;
 }
 
 function validateTitle(title, label, max) {

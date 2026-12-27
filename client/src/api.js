@@ -44,4 +44,15 @@ export const api = {
       request(`/boards/${boardId}/lists/${id}`, { method: 'PATCH', body: changes }),
     remove: (boardId, id) => request(`/boards/${boardId}/lists/${id}`, { method: 'DELETE' }),
   },
+  cards: {
+    /** Every card on the board, in order within each list. */
+    list: (boardId) => request(`/boards/${encodeURIComponent(boardId)}/cards`),
+    create: (boardId, listId, values) =>
+      request(`/boards/${boardId}/lists/${listId}/cards`, { method: 'POST', body: values }),
+    /** Edits a card; pass list_id and/or position to move it. */
+    update: (boardId, listId, id, changes) =>
+      request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'PATCH', body: changes }),
+    remove: (boardId, listId, id) =>
+      request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'DELETE' }),
+  },
 };

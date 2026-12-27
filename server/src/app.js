@@ -31,6 +31,9 @@ export function createApp({ db, jwtSecret, secureCookies = false, rateLimitMax }
     if (err.type === 'entity.parse.failed') {
       return res.status(400).json({ error: 'Invalid JSON body.' });
     }
+    if (err.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Request body is too large.' });
+    }
     console.error(err);
     res.status(500).json({ error: 'Something went wrong.' });
   });

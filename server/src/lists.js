@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { parseId, validateListTitle } from './validation.js';
+import { createCardsRouter } from './cards.js';
+import { parseId, validateListTitle, validateNoTransfer, validatePosition } from './validation.js';
 
 const COLUMNS = 'id, board_id, title, position, created_at, updated_at';
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -67,13 +68,15 @@ export function createListsRouter({ db, requireAuth }) {
     next();
   });
 
+  router.use('/:listId/cards', createCardsRouter({ db }));
+
   router.get('/', (req, res) => {
     res.json({ lists: allLists.all(req.boardId) });
   });
 
   router.post('/', (req, res) => {
     const body = req.body ?? {};
-    const error = validateNoTransfer(body) ?? validateListTitle(body.title);
+    const error = validateNoTransfer(body, 'list') ?? validateListTitle(body.title);
     if (error) return res.status(400).json({ error });
     const list = insertList.get({ boardId: req.boardId, title: body.title.trim() });
     res.status(201).json({ list });
@@ -82,16 +85,13 @@ export function createListsRouter({ db, requireAuth }) {
   router.patch('/:listId', (req, res) => {
     const body = req.body ?? {};
     const { title, position } = body;
-    let error = validateNoTransfer(body);
+    let error = validateNoTransfer(body, 'list');
     if (!error && title === undefined && position === undefined) {
       error = 'Provide a title or position to update.';
     }
     if (!error && title !== undefined) error = validateListTitle(title);
     if (!error && position !== undefined) {
-      const last = countLists.get(req.boardId) - 1;
-      if (!Number.isInteger(position) || position < 0 || position > last) {
-        error = `Position must be a whole number from 0 to ${last}.`;
-      }
+      error = validatePosition(position, countLists.get(req.boardId) - 1);
     }
     if (error) return res.status(400).json({ error });
 
@@ -105,11 +105,4 @@ export function createListsRouter({ db, requireAuth }) {
   });
 
   return router;
-}
-
-/** A list belongs to the board in the URL, and a board to its owner; the body can't change either. */
-function validateNoTransfer(body) {
-  return body.board_id !== undefined || body.owner_id !== undefined
-    ? 'A list cannot be moved to another board or owner.'
-    : null;
 }
