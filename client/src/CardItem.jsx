@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import CardForm from './CardForm.jsx';
+import CardBadges from './CardBadges.jsx';
 import ConfirmDelete from './ConfirmDelete.jsx';
 import MoveCardForm from './MoveCardForm.jsx';
 
@@ -12,6 +13,7 @@ export default function CardItem({
   onUpdate,
   onDelete,
   onMove,
+  onOpen,
   onDragStart,
   onDragEnd,
 }) {
@@ -75,6 +77,7 @@ export default function CardItem({
     >
       <h3>{card.title}</h3>
       {card.description && <p className="card-description">{card.description}</p>}
+      <CardBadges card={card} />
       {mode === 'delete' ? (
         <ConfirmDelete
           label={`Delete card ${card.title}`}
@@ -85,6 +88,14 @@ export default function CardItem({
         </ConfirmDelete>
       ) : (
         <div className="board-actions">
+          <button
+            type="button"
+            aria-label={`Details of card ${card.title}`}
+            aria-haspopup="dialog"
+            onClick={() => onOpen(card.id)}
+          >
+            Details
+          </button>
           <button
             type="button"
             aria-label={`Edit card ${card.title}`}

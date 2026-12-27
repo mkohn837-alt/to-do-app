@@ -1,4 +1,4 @@
-// Keys must match COVER_COLORS in server/src/validation.js.
+// Keys must match COVER_COLORS in server/src/validation.js. Card labels use the same palette.
 // Every color is dark enough for white text on top.
 export const COVERS = {
   blue: { label: 'Blue', color: '#0c66e4' },

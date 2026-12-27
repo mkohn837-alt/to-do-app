@@ -26,6 +26,9 @@ export const MAX_BOARD_TITLE = 100;
 export const MAX_LIST_TITLE = 100;
 export const MAX_CARD_TITLE = 200;
 export const MAX_CARD_DESCRIPTION = 2000;
+export const MAX_CHECKLIST_TEXT = 500;
+// Labels share the cover palette, so the client can show them with client/src/covers.js.
+export const CARD_LABELS = COVER_COLORS;
 
 /** Parses a row id from a URL segment; returns null if it can't be one. */
 export function parseId(value) {
@@ -55,6 +58,30 @@ export function validateCardDescription(description) {
     return `Card description must be at most ${MAX_CARD_DESCRIPTION} characters.`;
   }
   return null;
+}
+
+/** Returns an error message, or null for a real YYYY-MM-DD date. It may be left out or null. */
+export function validateDueDate(date) {
+  if (date === undefined || date === null) return null;
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    // Impossible dates either fail to parse or roll over to another day (2027-02-30).
+    const parsed = new Date(`${date}T00:00:00Z`);
+    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date)) return null;
+  }
+  return 'Due date must be a valid date (YYYY-MM-DD).';
+}
+
+/** Returns an error message, or null if labels is a list of known labels. It may be left out. */
+export function validateLabels(labels) {
+  if (labels === undefined) return null;
+  return Array.isArray(labels) && labels.every((label) => CARD_LABELS.includes(label))
+    ? null
+    : `Labels must be a list of: ${CARD_LABELS.join(', ')}.`;
+}
+
+/** Returns an error message, or null if the checklist item text is acceptable. */
+export function validateChecklistText(text) {
+  return validateTitle(text, 'Checklist item text', MAX_CHECKLIST_TEXT);
 }
 
 /** Returns an error message, or null if the position is a whole number from 0 to last. */

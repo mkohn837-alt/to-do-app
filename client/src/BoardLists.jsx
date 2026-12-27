@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import CardDialog from './CardDialog.jsx';
 import ListColumn from './ListColumn.jsx';
 import ListForm from './ListForm.jsx';
 
@@ -17,6 +18,7 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
   const [adding, setAdding] = useState(false);
   const [returnFocus, setReturnFocus] = useState(false);
   const [drag, setDrag] = useState(null);
+  const [openCardId, setOpenCardId] = useState(null); // the card shown in the details dialog
   const [error, setError] = useState('');
   const [status, setStatus] = useState(''); // announced to screen readers
   const rowRef = useRef(null);
@@ -64,6 +66,9 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
 
   const listOf = (cardId) => cards.find((c) => c.id === cardId).list_id;
 
+  const patchCard = (id, getChanges) =>
+    setCards((all) => all.map((c) => (c.id === id ? { ...c, ...getChanges(c) } : c)));
+
   const createCard = async (listId, title) => {
     const { card } = await enqueue(() => api.cards.create(boardId, listId, { title }));
     setCards((all) => [...all, card]);
@@ -72,8 +77,9 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
   const updateCard = async (id, changes) => {
     const listId = listOf(id);
     const { card } = await enqueue(() => api.cards.update(boardId, listId, id, changes));
-    const { title, description } = card; // the card may have been dragged elsewhere meanwhile
-    setCards((all) => all.map((c) => (c.id === id ? { ...c, title, description } : c)));
+    // Leave its place alone: the card may have been dragged elsewhere meanwhile.
+    const { title, description, due_date, labels } = card;
+    patchCard(id, () => ({ title, description, due_date, labels }));
   };
 
   const deleteCard = async (id) => {
@@ -81,6 +87,40 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
     await enqueue(() => api.cards.remove(boardId, listId, id));
     setCards((all) => all.filter((c) => c.id !== id));
   };
+
+  // Checklist items live in the dialog; the cards here only track the counts.
+  const checklist = {
+    list: async (cardId) => {
+      const listId = listOf(cardId);
+      const { items } = await enqueue(() => api.checklist.list(boardId, listId, cardId));
+      patchCard(cardId, () => ({
+        checklist_total: items.length,
+        checklist_done: items.filter((i) => i.completed).length,
+      }));
+      return items;
+    },
+    add: async (cardId, text) => {
+      const listId = listOf(cardId);
+      const { item } = await enqueue(() => api.checklist.create(boardId, listId, cardId, { text }));
+      patchCard(cardId, (c) => ({ checklist_total: c.checklist_total + 1 }));
+      return item;
+    },
+    setCompleted: async (cardId, id, completed) => {
+      const listId = listOf(cardId);
+      await enqueue(() => api.checklist.update(boardId, listId, cardId, id, { completed }));
+      patchCard(cardId, (c) => ({ checklist_done: c.checklist_done + (completed ? 1 : -1) }));
+    },
+    remove: async (cardId, { id, completed }) => {
+      const listId = listOf(cardId);
+      await enqueue(() => api.checklist.remove(boardId, listId, cardId, id));
+      patchCard(cardId, (c) => ({
+        checklist_total: c.checklist_total - 1,
+        checklist_done: c.checklist_done - (completed ? 1 : 0),
+      }));
+    },
+  };
+
+  const openCard = cards.find((c) => c.id === openCardId);
 
   const moveCard = async (id, listId, index, { focus = false } = {}) => {
     const card = cards.find((c) => c.id === id);
@@ -123,6 +163,7 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
             onUpdateCard={updateCard}
             onDeleteCard={deleteCard}
             onMoveCard={moveCard}
+            onOpenCard={setOpenCardId}
           />
         ))}
         <li className="list-add" ref={addRef}>
@@ -147,6 +188,15 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
           )}
         </li>
       </ul>
+      {openCard && (
+        <CardDialog
+          key={openCard.id}
+          card={openCard}
+          onUpdate={updateCard}
+          checklist={checklist}
+          onClose={() => setOpenCardId(null)}
+        />
+      )}
     </>
   );
 }

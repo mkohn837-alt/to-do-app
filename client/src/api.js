@@ -23,6 +23,9 @@ async function request(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+const checklistPath = (boardId, listId, cardId) =>
+  `/boards/${boardId}/lists/${listId}/cards/${cardId}/checklist`;
+
 export const api = {
   me: () => request('/auth/me'),
   signup: (email, password) =>
@@ -54,5 +57,14 @@ export const api = {
       request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'PATCH', body: changes }),
     remove: (boardId, listId, id) =>
       request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'DELETE' }),
+  },
+  checklist: {
+    list: (boardId, listId, cardId) => request(checklistPath(boardId, listId, cardId)),
+    create: (boardId, listId, cardId, values) =>
+      request(checklistPath(boardId, listId, cardId), { method: 'POST', body: values }),
+    update: (boardId, listId, cardId, id, changes) =>
+      request(`${checklistPath(boardId, listId, cardId)}/${id}`, { method: 'PATCH', body: changes }),
+    remove: (boardId, listId, cardId, id) =>
+      request(`${checklistPath(boardId, listId, cardId)}/${id}`, { method: 'DELETE' }),
   },
 };
