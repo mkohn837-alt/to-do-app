@@ -18,3 +18,17 @@ export function validateSignup(email, password) {
   }
   return null;
 }
+
+// Swatch identifiers; the client maps these to actual colors (client/src/covers.js).
+export const COVER_COLORS = ['blue', 'teal', 'green', 'orange', 'red', 'pink', 'purple', 'gray'];
+export const DEFAULT_COVER_COLOR = 'blue';
+export const MAX_BOARD_TITLE = 100;
+
+/** Returns an error message, or null if the board title is acceptable. */
+export function validateBoardTitle(title) {
+  if (typeof title !== 'string' || !title.trim()) return 'Board title is required.';
+  if (title.trim().length > MAX_BOARD_TITLE) {
+    return `Board title must be at most ${MAX_BOARD_TITLE} characters.`;
+  }
+  return null;
+}
