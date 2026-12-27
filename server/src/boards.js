@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { CARD_COLUMNS } from './cards.js';
+import { CARD_COLUMNS, toCard } from './cards.js';
 import { COVER_COLORS, DEFAULT_COVER_COLOR, parseId, validateBoardTitle } from './validation.js';
 
 const COLUMNS = 'id, owner_id, title, cover_color, created_at, updated_at';
@@ -55,7 +55,7 @@ export function createBoardsRouter({ db, requireAuth }) {
   // Every card on the board in one request; changes go through /:id/lists/:listId/cards.
   router.get('/:id/cards', (req, res) => {
     if (!findBoard.get(req.boardId, req.user.id)) return notFound(res);
-    res.json({ cards: boardCards.all(req.boardId) });
+    res.json({ cards: boardCards.all(req.boardId).map(toCard) });
   });
 
   router.patch('/:id', (req, res) => {

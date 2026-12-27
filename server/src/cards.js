@@ -1,15 +1,29 @@
 import { Router } from 'express';
+import { createChecklistRouter } from './checklist.js';
 import {
+  CARD_LABELS,
   parseId,
   validateCardDescription,
   validateCardTitle,
+  validateDueDate,
+  validateLabels,
   validateNoTransfer,
   validatePosition,
 } from './validation.js';
 
-export const CARD_COLUMNS =
-  'id, board_id, list_id, title, description, position, created_at, updated_at';
+export const CARD_COLUMNS = `
+  id, board_id, list_id, title, description, due_date, labels, position, created_at, updated_at,
+  (SELECT COUNT(*) FROM checklist_items WHERE card_id = cards.id) AS checklist_total,
+  (SELECT COUNT(*) FROM checklist_items WHERE card_id = cards.id AND completed) AS checklist_done
+`;
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+/** Turns a CARD_COLUMNS row into its API form: labels are stored as a JSON array. */
+export const toCard = (row) => ({ ...row, labels: JSON.parse(row.labels) });
+
+/** Stored in palette order without repeats, so the same set of labels always looks the same. */
+const serializeLabels = (labels) =>
+  JSON.stringify(CARD_LABELS.filter((label) => labels.includes(label)));
 
 /**
  * Mounted by the lists router at /:listId/cards, after it has checked authentication, board
@@ -25,15 +39,15 @@ export function createCardsRouter({ db }) {
   const findList = db.prepare('SELECT id FROM lists WHERE id = ? AND board_id = ?');
   const countCards = db.prepare('SELECT COUNT(*) FROM cards WHERE list_id = ?').pluck();
   const insertCard = db.prepare(`
-    INSERT INTO cards (board_id, list_id, title, description, position)
-    VALUES (@boardId, @listId, @title, @description,
+    INSERT INTO cards (board_id, list_id, title, description, due_date, labels, position)
+    VALUES (@boardId, @listId, @title, @description, @dueDate, @labels,
             (SELECT COALESCE(MAX(position) + 1, 0) FROM cards WHERE list_id = @listId))
     RETURNING ${CARD_COLUMNS}
   `);
   const updateCard = db.prepare(`
     UPDATE cards
-    SET list_id = @list_id, title = @title, description = @description, position = @position,
-        updated_at = ${NOW}
+    SET list_id = @list_id, title = @title, description = @description, due_date = @due_date,
+        labels = @labels, position = @position, updated_at = ${NOW}
     WHERE id = @id
     RETURNING ${CARD_COLUMNS}
   `);
@@ -66,8 +80,10 @@ export function createCardsRouter({ db }) {
     next();
   });
 
+  router.use('/:cardId/checklist', createChecklistRouter({ db }));
+
   router.get('/', (req, res) => {
-    res.json({ cards: allCards.all(req.list.id) });
+    res.json({ cards: allCards.all(req.list.id).map(toCard) });
   });
 
   router.post('/', (req, res) => {
@@ -76,27 +92,32 @@ export function createCardsRouter({ db }) {
       validateNoTransfer(body, 'card') ??
       (body.list_id !== undefined ? 'The list is set by the URL.' : null) ??
       validateCardTitle(body.title) ??
-      validateCardDescription(body.description);
+      validateCardDescription(body.description) ??
+      validateDueDate(body.due_date) ??
+      validateLabels(body.labels);
     if (error) return res.status(400).json({ error });
     const card = insertCard.get({
       boardId: req.boardId,
       listId: req.list.id,
       title: body.title.trim(),
       description: body.description?.trim() || null,
+      dueDate: body.due_date ?? null,
+      labels: serializeLabels(body.labels ?? []),
     });
-    res.status(201).json({ card });
+    res.status(201).json({ card: toCard(card) });
   });
 
   // Edits and moves. A list_id moves the card to that list, at the end unless a position is given.
   router.patch('/:cardId', (req, res) => {
     const body = req.body ?? {};
-    const { title, description, list_id: listId, position } = body;
+    const { title, description, due_date: dueDate, labels, list_id: listId, position } = body;
     let error = validateNoTransfer(body, 'card');
-    if (!error && [title, description, listId, position].every((value) => value === undefined)) {
-      error = 'Provide a title, description, list or position to update.';
+    const fields = [title, description, dueDate, labels, listId, position];
+    if (!error && fields.every((value) => value === undefined)) {
+      error = 'Provide a title, description, due date, labels, list or position to update.';
     }
     if (!error && title !== undefined) error = validateCardTitle(title);
-    if (!error) error = validateCardDescription(description);
+    error ??= validateCardDescription(description) ?? validateDueDate(dueDate) ?? validateLabels(labels);
     if (!error && listId !== undefined && !Number.isSafeInteger(listId)) {
       error = 'List id must be a whole number.';
     }
@@ -109,6 +130,8 @@ export function createCardsRouter({ db }) {
     const changes = {};
     if (title !== undefined) changes.title = title.trim();
     if (description !== undefined) changes.description = description?.trim() || null;
+    if (dueDate !== undefined) changes.due_date = dueDate;
+    if (labels !== undefined) changes.labels = serializeLabels(labels);
     const changesList = listId !== undefined && listId !== req.card.list_id;
     if (changesList || position !== undefined) {
       const count = countCards.get(changesList ? listId : req.card.list_id);
@@ -119,7 +142,7 @@ export function createCardsRouter({ db }) {
       if (changesList) changes.list_id = listId;
     }
 
-    res.json({ card: saveCard(req.card, changes) });
+    res.json({ card: toCard(saveCard(req.card, changes)) });
   });
 
   router.delete('/:cardId', (req, res) => {

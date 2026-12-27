@@ -171,3 +171,37 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
   position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
+
+/* Labels, due date and checklist progress on a card */
+.card-badges { list-style: none; margin: 0; padding: 0.1rem 0.6rem 0.3rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.card-badges li { padding: 0.1rem 0.4rem; border-radius: 4px; background: #e9ebee; color: #374151; font-size: 0.75rem; }
+.card-badges .card-label { background: #626f86; color: #fff; font-weight: 600; }
+
+/* Card details dialog. The body scrolls, so the dialog's own surface is only the backdrop. */
+.card-dialog { width: min(480px, calc(100vw - 2rem)); overflow: hidden; }
+.card-dialog .dialog-body {
+  max-height: calc(100vh - 4rem); overflow-y: auto; display: grid; gap: 1.1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.card-dialog h2 { margin: 0; overflow-wrap: anywhere; }
+.card-dialog h3 { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.card-dialog h3 .muted { font-weight: 400; }
+.card-dialog button { padding: 0.45rem 0.8rem; font-size: 0.875rem; }
+.card-dialog-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.card-dialog-description { margin: 0; color: #4b5563; font-size: 0.9rem; white-space: pre-line; overflow-wrap: anywhere; }
+.card-dialog-section { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+.card-dialog-section p { margin: 0; }
+.card-dialog-row { display: flex; gap: 0.5rem; }
+.card-dialog-row input { flex: 1; min-width: 0; }
+.label-toggles { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.label-toggle, .label-toggle:hover:not(:disabled) { background: #fff; color: #1f2937; border: 2px solid var(--label); }
+.label-toggle[aria-pressed='true'], .label-toggle[aria-pressed='true']:hover:not(:disabled) { background: var(--label); color: #fff; }
+.label-toggle[aria-pressed='true']::before { content: '\2713\00a0' / ''; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; grid-template-columns: minmax(0, 1fr); }
+.checklist li { display: flex; align-items: flex-start; gap: 0.5rem; }
+.checklist label { flex: 1; min-width: 0; flex-direction: row; align-items: flex-start; padding: 0.25rem 0; font-weight: 400; overflow-wrap: anywhere; }
+.checklist label span { min-width: 0; }
+.checklist input { flex: none; margin: 0.15rem 0 0; width: 1rem; height: 1rem; }
+.checklist-done span { color: #6b7280; text-decoration: line-through; }
+.checklist button { flex: none; padding: 0.25rem 0.4rem; background: transparent; color: #4b5563; font-size: 0.8rem; font-weight: 500; }
+.checklist button:hover:not(:disabled) { background: #e9ebee; color: #1f2937; }

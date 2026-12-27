@@ -15,6 +15,7 @@ export default function ListColumn({
   onUpdateCard,
   onDeleteCard,
   onMoveCard,
+  onOpenCard,
 }) {
   const [mode, setMode] = useState('view'); // 'view' | 'edit' | 'delete'
   const [returnFocus, setReturnFocus] = useState(null); // the button that opened the last mode
@@ -135,6 +136,7 @@ export default function ListColumn({
             onUpdate={onUpdateCard}
             onDelete={deleteCard}
             onMove={onMoveCard}
+            onOpen={onOpenCard}
             onDragStart={(cardId) => setDrag({ cardId, listId: null, index: null })}
             onDragEnd={() => setDrag(null)}
           />
