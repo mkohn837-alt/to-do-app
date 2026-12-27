@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { COVER_COLORS, DEFAULT_COVER_COLOR, validateBoardTitle } from './validation.js';
+import { COVER_COLORS, DEFAULT_COVER_COLOR, parseId, validateBoardTitle } from './validation.js';
 
 const COLUMNS = 'id, owner_id, title, cover_color, created_at, updated_at';
 
@@ -26,8 +26,8 @@ export function createBoardsRouter({ db, requireAuth }) {
   router.use(requireAuth);
 
   router.param('id', (req, res, next, id) => {
-    if (!/^[1-9]\d{0,14}$/.test(id)) return notFound(res);
-    req.boardId = Number(id);
+    req.boardId = parseId(id);
+    if (!req.boardId) return notFound(res);
     next();
   });
 
