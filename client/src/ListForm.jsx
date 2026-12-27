@@ -1,7 +1,14 @@
 import { useRef, useState } from 'react';
 
-/** Single-field title form, shared by "Add list" and the inline rename on a column. */
-export default function ListForm({ initialTitle = '', submitLabel, onSubmit, onCancel }) {
+/** Single-field title form, shared by "Add list", the inline rename on a column and "Add card". */
+export default function ListForm({
+  label = 'List title',
+  maxLength = 100,
+  initialTitle = '',
+  submitLabel,
+  onSubmit,
+  onCancel,
+}) {
   const inputRef = useRef(null);
   const [title, setTitle] = useState(initialTitle);
   const [error, setError] = useState('');
@@ -11,7 +18,7 @@ export default function ListForm({ initialTitle = '', submitLabel, onSubmit, onC
     e.preventDefault();
     if (saving) return;
     inputRef.current.focus();
-    if (!title.trim()) return setError('List title is required.');
+    if (!title.trim()) return setError(`${label} is required.`);
     setSaving(true);
     setError('');
     try {
@@ -32,11 +39,11 @@ export default function ListForm({ initialTitle = '', submitLabel, onSubmit, onC
       noValidate
     >
       <label>
-        List title
+        {label}
         <input
           ref={inputRef}
           value={title}
-          maxLength={100}
+          maxLength={maxLength}
           readOnly={saving}
           onChange={(e) => {
             setTitle(e.target.value);

@@ -14,10 +14,10 @@ body {
 }
 .card h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
 label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; font-weight: 500; }
-input {
+input, textarea, select {
   font: inherit; padding: 0.6rem 0.75rem; border: 1px solid #d1d5db; border-radius: 8px;
 }
-input:focus { outline: 2px solid #3b82f6; outline-offset: 1px; border-color: transparent; }
+input:focus, textarea:focus, select:focus { outline: 2px solid #3b82f6; outline-offset: 1px; border-color: transparent; }
 input[aria-invalid='true'] { border-color: #dc2626; }
 .field-error { color: #dc2626; font-size: 0.8rem; font-weight: 400; }
 .alert {
@@ -108,7 +108,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 .dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
 
 /* Board workspace */
-.workspace { min-height: 100vh; display: flex; flex-direction: column; }
+.workspace { height: 100vh; min-height: 26rem; display: flex; flex-direction: column; }
 .workspace-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; }
 .workspace-bar.themed { background: rgba(0, 0, 0, 0.18); color: #fff; }
 .workspace-bar h1 { margin: 0; min-width: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
@@ -117,11 +117,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
   font-size: 0.875rem; font-weight: 600; text-decoration: none;
 }
 .workspace-back:hover { background: #e9ebee; }
-.workspace-body { flex: 1; min-width: 0; padding: 1rem; display: flex; flex-direction: column; }
+.workspace-body { flex: 1; min-width: 0; min-height: 0; padding: 1rem; display: flex; flex-direction: column; }
+
+.workspace-body > .alert { flex: none; margin-bottom: 1rem; }
 
 /* Lists: a row of fixed-width columns that scrolls sideways, edge to edge */
 .list-row {
-  flex: 1; list-style: none; margin: -1rem; padding: 1rem;
+  flex: 1; min-height: 0; list-style: none; margin: -1rem; padding: 1rem;
   display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto;
 }
 .list-column, .list-add { flex: none; width: min(272px, calc(100vw - 3rem)); scroll-margin: 1rem; }
@@ -130,7 +132,42 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 }
 .list-column h2 { margin: 0; padding: 0.7rem 0.75rem 0.25rem; font-size: 0.95rem; overflow-wrap: anywhere; }
 .list-form { display: grid; gap: 0.6rem; padding: 0.75rem; }
-.list-form input { width: 100%; min-width: 0; }
+.list-column { max-height: 100%; display: flex; flex-direction: column; }
+.list-column > * { flex: none; }
+.list-form input, .list-form textarea, .list-form select { width: 100%; min-width: 0; }
+.list-form textarea { resize: vertical; }
+.list-form select { background: #fff; }
 .list-open { width: 100%; text-align: left; background: rgba(0, 0, 0, 0.24); color: #fff; }
 .list-open:hover:not(:disabled) { background: rgba(0, 0, 0, 0.36); }
 .list-open:focus-visible { outline-color: #fff; }
+
+/* Cards: the column's middle section, which scrolls when the column is full */
+.list-column > .card-list {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0;
+  padding: 0.25rem 0.5rem; display: flex; flex-direction: column; gap: 0.5rem;
+}
+.card-item {
+  flex: none; position: relative; background: #fff; border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25);
+}
+.card-item[draggable='true'] { cursor: grab; }
+.card-item h3 { margin: 0; padding: 0.5rem 0.6rem 0.25rem; font-size: 0.9rem; font-weight: 500; overflow-wrap: anywhere; }
+.card-item .board-actions { padding: 0 0.2rem 0.3rem; }
+.card-description {
+  margin: 0; padding: 0 0.6rem 0.25rem; color: #4b5563; font-size: 0.8rem;
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+.card-dragging { opacity: 0.4; }
+.card-drop-before::before {
+  content: ''; position: absolute; inset: -0.35rem 0 auto; height: 3px; border-radius: 2px; background: #2563eb;
+}
+.card-list.card-drop-end { box-shadow: inset 0 -3px #2563eb; }
+.card-add { padding: 0.25rem 0.5rem 0.5rem; }
+.card-add .list-form { padding: 0.25rem; }
+.card-open { width: 100%; padding: 0.45rem 0.6rem; text-align: left; background: transparent; color: #4b5563; font-size: 0.875rem; }
+.card-open:hover:not(:disabled) { background: #dcdfe4; color: #1f2937; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}

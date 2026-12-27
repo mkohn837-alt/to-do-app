@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { CARD_COLUMNS } from './cards.js';
 import { COVER_COLORS, DEFAULT_COVER_COLOR, parseId, validateBoardTitle } from './validation.js';
 
 const COLUMNS = 'id, owner_id, title, cover_color, created_at, updated_at';
@@ -7,6 +8,9 @@ const COLUMNS = 'id, owner_id, title, cover_color, created_at, updated_at';
 export function createBoardsRouter({ db, requireAuth }) {
   const listBoards = db.prepare(`SELECT ${COLUMNS} FROM boards WHERE owner_id = ? ORDER BY id`);
   const findBoard = db.prepare(`SELECT ${COLUMNS} FROM boards WHERE id = ? AND owner_id = ?`);
+  const boardCards = db.prepare(
+    `SELECT ${CARD_COLUMNS} FROM cards WHERE board_id = ? ORDER BY list_id, position, id`,
+  );
   const insertBoard = db.prepare(
     `INSERT INTO boards (owner_id, title, cover_color) VALUES (?, ?, ?) RETURNING ${COLUMNS}`,
   );
@@ -46,6 +50,12 @@ export function createBoardsRouter({ db, requireAuth }) {
     const board = findBoard.get(req.boardId, req.user.id);
     if (!board) return notFound(res);
     res.json({ board });
+  });
+
+  // Every card on the board in one request; changes go through /:id/lists/:listId/cards.
+  router.get('/:id/cards', (req, res) => {
+    if (!findBoard.get(req.boardId, req.user.id)) return notFound(res);
+    res.json({ cards: boardCards.all(req.boardId) });
   });
 
   router.patch('/:id', (req, res) => {
