@@ -107,8 +107,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 .dialog-body { padding: 1.25rem; }
 .dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
 
-/* Board workspace placeholder */
-.workspace { min-height: 100vh; }
+/* Board workspace */
+.workspace { min-height: 100vh; display: flex; flex-direction: column; }
 .workspace-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; }
 .workspace-bar.themed { background: rgba(0, 0, 0, 0.18); color: #fff; }
 .workspace-bar h1 { margin: 0; min-width: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
@@ -117,5 +117,20 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
   font-size: 0.875rem; font-weight: 600; text-decoration: none;
 }
 .workspace-back:hover { background: #e9ebee; }
-.workspace-body { padding: 1rem; }
-.workspace-empty { color: #fff; margin: 0; }
+.workspace-body { flex: 1; min-width: 0; padding: 1rem; display: flex; flex-direction: column; }
+
+/* Lists: a row of fixed-width columns that scrolls sideways, edge to edge */
+.list-row {
+  flex: 1; list-style: none; margin: -1rem; padding: 1rem;
+  display: flex; align-items: flex-start; gap: 0.75rem; overflow-x: auto;
+}
+.list-column, .list-add { flex: none; width: min(272px, calc(100vw - 3rem)); scroll-margin: 1rem; }
+.list-column, .list-add .list-form {
+  background: #f1f2f4; border-radius: 10px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25);
+}
+.list-column h2 { margin: 0; padding: 0.7rem 0.75rem 0.25rem; font-size: 0.95rem; overflow-wrap: anywhere; }
+.list-form { display: grid; gap: 0.6rem; padding: 0.75rem; }
+.list-form input { width: 100%; min-width: 0; }
+.list-open { width: 100%; text-align: left; background: rgba(0, 0, 0, 0.24); color: #fff; }
+.list-open:hover:not(:disabled) { background: rgba(0, 0, 0, 0.36); }
+.list-open:focus-visible { outline-color: #fff; }

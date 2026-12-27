@@ -36,4 +36,12 @@ export const api = {
     update: (id, changes) => request(`/boards/${id}`, { method: 'PATCH', body: changes }),
     remove: (id) => request(`/boards/${id}`, { method: 'DELETE' }),
   },
+  lists: {
+    list: (boardId) => request(`/boards/${encodeURIComponent(boardId)}/lists`),
+    create: (boardId, values) =>
+      request(`/boards/${boardId}/lists`, { method: 'POST', body: values }),
+    update: (boardId, id, changes) =>
+      request(`/boards/${boardId}/lists/${id}`, { method: 'PATCH', body: changes }),
+    remove: (boardId, id) => request(`/boards/${boardId}/lists/${id}`, { method: 'DELETE' }),
+  },
 };

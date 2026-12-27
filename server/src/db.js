@@ -21,6 +21,16 @@ export function openDb(file = process.env.DATABASE_FILE || 'data.db') {
       updated_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
     CREATE INDEX IF NOT EXISTS idx_boards_owner_id ON boards(owner_id);
+
+    CREATE TABLE IF NOT EXISTS lists (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      board_id    INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+      title       TEXT    NOT NULL,
+      position    INTEGER NOT NULL,
+      created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_lists_board_position ON lists(board_id, position);
   `);
   return db;
 }

@@ -2,21 +2,26 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from './api.js';
 import { coverColor } from './covers.js';
+import BoardLists from './BoardLists.jsx';
 import Header from './Header.jsx';
 
-/** Placeholder workspace: shows only the board's title and cover theme for now. */
+/** Board workspace: the title bar and the board's lists, themed by its cover color. */
 export default function BoardView() {
   const { id } = useParams();
   const [board, setBoard] = useState(null);
+  const [lists, setLists] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
     setBoard(null);
     setError('');
-    api.boards
-      .get(id)
-      .then(({ board }) => active && setBoard(board))
+    Promise.all([api.boards.get(id), api.lists.list(id)])
+      .then(([{ board }, { lists }]) => {
+        if (!active) return;
+        setLists(lists);
+        setBoard(board);
+      })
       .catch((err) => active && setError(err.message));
     return () => {
       active = false;
@@ -33,7 +38,7 @@ export default function BoardView() {
       <main className="workspace-body">
         {error && <div className="alert" role="alert">{error}</div>}
         {!board && !error && <p className="muted">Loading board…</p>}
-        {board && <p className="workspace-empty">This board is empty for now.</p>}
+        {board && <BoardLists key={board.id} boardId={board.id} initialLists={lists} />}
       </main>
     </div>
   );
