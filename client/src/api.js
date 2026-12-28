@@ -23,8 +23,10 @@ async function request(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+const cardPath = (boardId, listId, cardId) =>
+  `/boards/${boardId}/lists/${listId}/cards/${cardId}`;
 const checklistPath = (boardId, listId, cardId) =>
-  `/boards/${boardId}/lists/${listId}/cards/${cardId}/checklist`;
+  `${cardPath(boardId, listId, cardId)}/checklist`;
 
 export const api = {
   me: () => request('/auth/me'),
@@ -57,6 +59,38 @@ export const api = {
       request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'PATCH', body: changes }),
     remove: (boardId, listId, id) =>
       request(`/boards/${boardId}/lists/${listId}/cards/${id}`, { method: 'DELETE' }),
+  },
+  assignees: {
+    add: (boardId, listId, cardId, userId) =>
+      request(`${cardPath(boardId, listId, cardId)}/assignees`, {
+        method: 'POST',
+        body: { user_id: userId },
+      }),
+    remove: (boardId, listId, cardId, userId) =>
+      request(`${cardPath(boardId, listId, cardId)}/assignees/${userId}`, { method: 'DELETE' }),
+  },
+  comments: {
+    list: (boardId, listId, cardId) => request(`${cardPath(boardId, listId, cardId)}/comments`),
+    create: (boardId, listId, cardId, body) =>
+      request(`${cardPath(boardId, listId, cardId)}/comments`, { method: 'POST', body: { body } }),
+  },
+  members: {
+    list: (boardId) => request(`/boards/${encodeURIComponent(boardId)}/members`),
+    setRole: (boardId, userId, role) =>
+      request(`/boards/${boardId}/members/${userId}`, { method: 'PATCH', body: { role } }),
+    remove: (boardId, userId) =>
+      request(`/boards/${boardId}/members/${userId}`, { method: 'DELETE' }),
+    invites: (boardId) => request(`/boards/${boardId}/invites`),
+    invite: (boardId, values) =>
+      request(`/boards/${boardId}/invites`, { method: 'POST', body: values }),
+    cancelInvite: (boardId, id) =>
+      request(`/boards/${boardId}/invites/${id}`, { method: 'DELETE' }),
+  },
+  /** Invites addressed to the current user. */
+  invites: {
+    list: () => request('/invites'),
+    accept: (id) => request(`/invites/${id}/accept`, { method: 'POST', body: {} }),
+    decline: (id) => request(`/invites/${id}/decline`, { method: 'POST', body: {} }),
   },
   checklist: {
     list: (boardId, listId, cardId) => request(checklistPath(boardId, listId, cardId)),

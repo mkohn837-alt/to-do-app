@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import BoardCard from './BoardCard.jsx';
 import CreateBoardDialog from './CreateBoardDialog.jsx';
 import Header from './Header.jsx';
+import PendingInvites from './PendingInvites.jsx';
 
 export default function Boards() {
   const [boards, setBoards] = useState(null);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
+  const headingRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -26,6 +28,10 @@ export default function Boards() {
     setCreating(false);
   };
 
+  // The board list may still be loading, in which case it may already include this board.
+  const addBoard = (board) =>
+    setBoards((list) => [...(list ?? []).filter((b) => b.id !== board.id), board]);
+
   const updateBoard = async (id, changes) => {
     const { board } = await api.boards.update(id, changes);
     setBoards((list) => list.map((b) => (b.id === id ? board : b)));
@@ -40,7 +46,8 @@ export default function Boards() {
     <>
       <Header />
       <main className="boards-page">
-        <h1>Your boards</h1>
+        <PendingInvites onAccepted={addBoard} onAnswered={() => headingRef.current?.focus()} />
+        <h1 ref={headingRef} tabIndex={-1}>Your boards</h1>
         {error && <div className="alert" role="alert">{error}</div>}
         {!boards && !error && <p className="muted">Loading boards…</p>}
         {boards && (

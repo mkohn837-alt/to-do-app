@@ -1,9 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import CardAssignees from './CardAssignees.jsx';
+import { formatDate } from './CardBadges.jsx';
+import CardComments from './CardComments.jsx';
 import { COVERS } from './covers.js';
+import Modal from './Modal.jsx';
 
-/** Card details: due date, labels and checklist. Labels and checklist changes save right away. */
-export default function CardDialog({ card, onUpdate, checklist, onClose }) {
-  const dialogRef = useRef(null);
+/**
+ * Card details. Everything except the due date and new text saves right away. Viewers see the
+ * same details without the controls.
+ */
+export default function CardDialog({
+  card,
+  members,
+  canEdit,
+  onUpdate,
+  onAssign,
+  checklist,
+  comments,
+  onClose,
+}) {
   const dueRef = useRef(null);
   const addRef = useRef(null);
   const savedLabels = useRef(card.labels);
@@ -14,11 +29,7 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
   const [saving, setSaving] = useState(null); // 'due' | 'item' while that form is saving
   const [error, setError] = useState(null); // { section, message }
 
-  // Closing always goes through the native dialog, which returns focus to the opening button.
-  const close = () => dialogRef.current.close();
-
   useEffect(() => {
-    if (!dialogRef.current.open) dialogRef.current.showModal();
     let active = true;
     checklist
       .list(card.id)
@@ -114,25 +125,10 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
     );
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="dialog card-dialog"
-      aria-labelledby="card-dialog-heading"
-      onClose={onClose}
-      // The body fills the dialog, so a press on the dialog itself is a press on the backdrop.
-      onMouseDown={(e) => {
-        if (e.target !== dialogRef.current) return;
-        e.preventDefault(); // or the press would take focus from the button it returns to
-        close();
-      }}
-    >
-      <div className="dialog-body">
-        <div className="card-dialog-top">
-          <h2 id="card-dialog-heading">{card.title}</h2>
-          <button type="button" className="btn-subtle" onClick={close}>Close</button>
-        </div>
-        {card.description && <p className="card-dialog-description">{card.description}</p>}
+    <Modal title={card.title} onClose={onClose}>
+      {card.description && <p className="card-dialog-description">{card.description}</p>}
 
+      {canEdit ? (
         <form className="card-dialog-section" onSubmit={submitDue} noValidate>
           <label htmlFor="card-due">Due date</label>
           <div className="card-dialog-row">
@@ -163,9 +159,18 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
           </div>
           {errorFor('due')}
         </form>
+      ) : (
+        <section className="card-dialog-section" aria-labelledby="card-due-heading">
+          <h3 id="card-due-heading">Due date</h3>
+          <p className={card.due_date ? undefined : 'muted'}>
+            {card.due_date ? formatDate(card.due_date) : 'No due date.'}
+          </p>
+        </section>
+      )}
 
-        <section className="card-dialog-section" role="group" aria-labelledby="card-labels-heading">
-          <h3 id="card-labels-heading">Labels</h3>
+      <section className="card-dialog-section" role="group" aria-labelledby="card-labels-heading">
+        <h3 id="card-labels-heading">Labels</h3>
+        {canEdit ? (
           <div className="label-toggles">
             {Object.entries(COVERS).map(([id, { label, color }]) => (
               <button
@@ -180,32 +185,48 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
               </button>
             ))}
           </div>
-          {errorFor('labels')}
-        </section>
+        ) : (
+          <>
+            {!card.labels.length && <p className="muted">No labels.</p>}
+            <ul className="card-badges">
+              {card.labels.map((id) => (
+                <li key={id} className="card-label" style={{ background: COVERS[id]?.color }}>
+                  {COVERS[id]?.label ?? id}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {errorFor('labels')}
+      </section>
 
-        <section className="card-dialog-section" aria-labelledby="card-checklist-heading">
-          <h3 id="card-checklist-heading">
-            Checklist
-            {items?.length > 0 && (
-              <span className="muted">
-                {' '}{items.filter((i) => i.completed).length} of {items.length} done
-              </span>
-            )}
-          </h3>
-          {!items && !error && <p className="muted">Loading checklist…</p>}
-          {items && (
-            <>
-              <ul className="checklist">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <label className={item.completed ? 'checklist-done' : undefined}>
-                      <input
-                        type="checkbox"
-                        checked={item.completed}
-                        onChange={() => toggleItem(item)}
-                      />
-                      <span>{item.text}</span>
-                    </label>
+      <CardAssignees card={card} members={members} canEdit={canEdit} onAssign={onAssign} />
+
+      <section className="card-dialog-section" aria-labelledby="card-checklist-heading">
+        <h3 id="card-checklist-heading">
+          Checklist
+          {items?.length > 0 && (
+            <span className="muted">
+              {' '}{items.filter((i) => i.completed).length} of {items.length} done
+            </span>
+          )}
+        </h3>
+        {!items && !error && <p className="muted">Loading checklist…</p>}
+        {items && (
+          <>
+            <ul className="checklist">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <label className={item.completed ? 'checklist-done' : undefined}>
+                    <input
+                      type="checkbox"
+                      checked={item.completed}
+                      disabled={!canEdit}
+                      onChange={() => toggleItem(item)}
+                    />
+                    <span>{item.text}</span>
+                  </label>
+                  {canEdit && (
                     <button
                       type="button"
                       aria-label={`Delete item ${item.text}`}
@@ -213,9 +234,11 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
                     >
                       Delete
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {canEdit && (
               <form className="card-dialog-row" onSubmit={addItem} noValidate>
                 <input
                   ref={addRef}
@@ -231,11 +254,14 @@ export default function CardDialog({ card, onUpdate, checklist, onClose }) {
                 />
                 <button type="submit">{saving === 'item' ? 'Adding…' : 'Add'}</button>
               </form>
-            </>
-          )}
-          {errorFor('checklist')}
-        </section>
-      </div>
-    </dialog>
+            )}
+            {!canEdit && !items.length && <p className="muted">No checklist items.</p>}
+          </>
+        )}
+        {errorFor('checklist')}
+      </section>
+
+      <CardComments card={card} canEdit={canEdit} comments={comments} />
+    </Modal>
   );
 }

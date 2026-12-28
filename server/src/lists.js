@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createRequireBoard, requireEditorToWrite } from './access.js';
 import { createCardsRouter } from './cards.js';
 import { parseId, validateListTitle, validateNoTransfer, validatePosition } from './validation.js';
 
@@ -6,12 +7,11 @@ const COLUMNS = 'id, board_id, title, position, created_at, updated_at';
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /**
- * Mounted at /api/boards/:boardId/lists. Board ownership is checked once for every route, and
+ * Mounted at /api/boards/:boardId/lists. Board membership and role are checked once for every route (including the cards below), and
  * every statement is scoped by board_id, so lists on other boards look like missing ones.
  * Positions are kept contiguous (0..n-1) within a board.
  */
 export function createListsRouter({ db, requireAuth }) {
-  const findBoard = db.prepare('SELECT id FROM boards WHERE id = ? AND owner_id = ?');
   const allLists = db.prepare(
     `SELECT ${COLUMNS} FROM lists WHERE board_id = ? ORDER BY position, id`,
   );
@@ -51,15 +51,7 @@ export function createListsRouter({ db, requireAuth }) {
   });
 
   const router = Router({ mergeParams: true });
-  router.use(requireAuth);
-
-  router.use((req, res, next) => {
-    const id = parseId(req.params.boardId);
-    const board = id && findBoard.get(id, req.user.id);
-    if (!board) return res.status(404).json({ error: 'Board not found.' });
-    req.boardId = board.id;
-    next();
-  });
+  router.use(requireAuth, createRequireBoard(db), requireEditorToWrite);
 
   router.param('listId', (req, res, next, value) => {
     const id = parseId(value);

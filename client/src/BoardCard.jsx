@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import BoardForm from './BoardForm.jsx';
 import { coverColor } from './covers.js';
+import RoleBadge from './RoleBadge.jsx';
 
 export default function BoardCard({ board, onUpdate, onDelete }) {
   const [mode, setMode] = useState('view'); // 'view' | 'edit' | 'delete'
@@ -77,14 +78,22 @@ export default function BoardCard({ board, onUpdate, onDelete }) {
         {cover}
         <span className="board-title" title={board.title}>{board.title}</span>
       </Link>
-      <div className="board-actions">
-        <button type="button" aria-label={`Edit ${board.title}`} onClick={() => setMode('edit')}>
-          Edit
-        </button>
-        <button type="button" aria-label={`Delete ${board.title}`} onClick={() => setMode('delete')}>
-          Delete
-        </button>
-      </div>
+      {board.role === 'owner' ? (
+        <div className="board-actions">
+          <button type="button" aria-label={`Edit ${board.title}`} onClick={() => setMode('edit')}>
+            Edit
+          </button>
+          <button
+            type="button"
+            aria-label={`Delete ${board.title}`}
+            onClick={() => setMode('delete')}
+          >
+            Delete
+          </button>
+        </div>
+      ) : (
+        <div className="board-role"><RoleBadge role={board.role} /></div>
+      )}
     </li>
   );
 }

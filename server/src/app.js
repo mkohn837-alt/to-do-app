@@ -2,7 +2,9 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { createAuth } from './auth.js';
 import { createBoardsRouter } from './boards.js';
+import { createBoardInvitesRouter, createInvitesRouter } from './invites.js';
 import { createListsRouter } from './lists.js';
+import { createMembersRouter } from './members.js';
 
 export function createApp({ db, jwtSecret, secureCookies = false, rateLimitMax }) {
   const app = express();
@@ -21,8 +23,12 @@ export function createApp({ db, jwtSecret, secureCookies = false, rateLimitMax }
 
   const auth = createAuth({ db, jwtSecret, secureCookies, rateLimitMax });
   app.use('/api/auth', auth.router);
-  app.use('/api/boards/:boardId/lists', createListsRouter({ db, requireAuth: auth.requireAuth }));
-  app.use('/api/boards', createBoardsRouter({ db, requireAuth: auth.requireAuth }));
+  const deps = { db, requireAuth: auth.requireAuth };
+  app.use('/api/invites', createInvitesRouter(deps));
+  app.use('/api/boards/:boardId/members', createMembersRouter(deps));
+  app.use('/api/boards/:boardId/invites', createBoardInvitesRouter(deps));
+  app.use('/api/boards/:boardId/lists', createListsRouter(deps));
+  app.use('/api/boards', createBoardsRouter(deps));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 

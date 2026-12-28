@@ -7,9 +7,9 @@ const COLUMNS = 'id, card_id, text, completed, position';
 const toItem = (row) => ({ ...row, completed: row.completed === 1 });
 
 /**
- * Mounted by the cards router at /:cardId/checklist, after authentication, board ownership, and
- * the list and card in the URL have been checked (req.card). Every statement is scoped by
- * card_id, so an item on another card looks like a missing one.
+ * Mounted by the cards router at /:cardId/checklist, after authentication, board membership and
+ * role, and the list and card in the URL have been checked (req.card). Every statement is scoped
+ * by card_id, so an item on another card looks like a missing one.
  * Positions are kept contiguous (0..n-1) within a card.
  */
 export function createChecklistRouter({ db }) {

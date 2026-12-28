@@ -191,6 +191,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 .card-dialog-description { margin: 0; color: #4b5563; font-size: 0.9rem; white-space: pre-line; overflow-wrap: anywhere; }
 .card-dialog-section { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
 .card-dialog-section p { margin: 0; }
+.card-dialog .card-badges { padding: 0; }
 .card-dialog-row { display: flex; gap: 0.5rem; }
 .card-dialog-row input { flex: 1; min-width: 0; }
 .label-toggles { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -205,3 +206,30 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 .checklist-done span { color: #6b7280; text-decoration: line-through; }
 .checklist button { flex: none; padding: 0.25rem 0.4rem; background: transparent; color: #4b5563; font-size: 0.8rem; font-weight: 500; }
 .checklist button:hover:not(:disabled) { background: #e9ebee; color: #1f2937; }
+
+/* Members, roles and invites */
+.break-anywhere { min-width: 0; overflow-wrap: anywhere; }
+.small { font-size: 0.8rem; }
+.role-badge {
+  flex: none; padding: 0.15rem 0.5rem; border-radius: 999px; background: #dfe3ea; color: #1f2937;
+  font-size: 0.75rem; font-weight: 600;
+}
+.board-role { padding: 0.1rem 0.75rem 0.6rem; }
+.workspace-members { margin-left: auto; padding: 0.4rem 0.75rem; font-size: 0.875rem; }
+.workspace-bar.themed :focus-visible { outline-color: #fff; }
+.member-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; grid-template-columns: minmax(0, 1fr); }
+.member-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.member-row > .break-anywhere { flex: 1 1 10rem; }
+.member-row select, .card-dialog-row select { flex: none; padding: 0.4rem; background: #fff; }
+.member-row button { padding: 0.4rem 0.75rem; font-size: 0.875rem; }
+.invites { margin-bottom: 1.5rem; padding: 1rem; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); }
+.invites h2 { margin: 0 0 0.75rem; font-size: 1rem; }
+.boards-page h1:focus { outline: none; }
+
+/* Comments */
+.comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); font-size: 0.9rem; }
+.comments p { margin: 0.15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-meta { overflow-wrap: anywhere; }
+.comment-meta time { color: #6b7280; font-size: 0.8rem; }
+.comment-form { display: grid; gap: 0.5rem; justify-items: start; }
+.comment-form textarea { width: 100%; resize: vertical; }

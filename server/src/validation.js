@@ -4,11 +4,17 @@ export function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
 
+/** Returns an error message, or null if the (normalized) email address is acceptable. */
+export function validateEmail(email) {
+  return !email || email.length > 254 || !EMAIL_RE.test(email)
+    ? 'Please enter a valid email address.'
+    : null;
+}
+
 /** Returns an error message, or null if the credentials are acceptable for signup. */
 export function validateSignup(email, password) {
-  if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
-    return 'Please enter a valid email address.';
-  }
+  const emailError = validateEmail(email);
+  if (emailError) return emailError;
   if (typeof password !== 'string' || password.length < 8) {
     return 'Password must be at least 8 characters.';
   }
@@ -27,6 +33,9 @@ export const MAX_LIST_TITLE = 100;
 export const MAX_CARD_TITLE = 200;
 export const MAX_CARD_DESCRIPTION = 2000;
 export const MAX_CHECKLIST_TEXT = 500;
+export const MAX_COMMENT_BODY = 2000;
+// Roles that can be given out. Each board also has one owner: the person who created it.
+export const MEMBER_ROLES = ['editor', 'viewer'];
 // Labels share the cover palette, so the client can show them with client/src/covers.js.
 export const CARD_LABELS = COVER_COLORS;
 
@@ -82,6 +91,16 @@ export function validateLabels(labels) {
 /** Returns an error message, or null if the checklist item text is acceptable. */
 export function validateChecklistText(text) {
   return validateTitle(text, 'Checklist item text', MAX_CHECKLIST_TEXT);
+}
+
+/** Returns an error message, or null if the comment is acceptable. */
+export function validateCommentBody(body) {
+  return validateTitle(body, 'Comment', MAX_COMMENT_BODY);
+}
+
+/** Returns an error message, or null if the role can be given to a member. */
+export function validateRole(role) {
+  return MEMBER_ROLES.includes(role) ? null : `Role must be one of: ${MEMBER_ROLES.join(', ')}.`;
 }
 
 /** Returns an error message, or null if the position is a whole number from 0 to last. */

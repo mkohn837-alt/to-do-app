@@ -8,6 +8,8 @@ export default function CardItem({
   card,
   lists,
   cards,
+  members,
+  canEdit,
   dragging,
   dropBefore,
   onUpdate,
@@ -67,7 +69,7 @@ export default function CardItem({
     <li
       className={className}
       data-card-id={card.id}
-      draggable={mode === 'view'}
+      draggable={canEdit && mode === 'view'}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', card.title); // Firefox won't drag without data
@@ -77,7 +79,7 @@ export default function CardItem({
     >
       <h3>{card.title}</h3>
       {card.description && <p className="card-description">{card.description}</p>}
-      <CardBadges card={card} />
+      <CardBadges card={card} members={members} />
       {mode === 'delete' ? (
         <ConfirmDelete
           label={`Delete card ${card.title}`}
@@ -96,31 +98,35 @@ export default function CardItem({
           >
             Details
           </button>
-          <button
-            type="button"
-            aria-label={`Edit card ${card.title}`}
-            onClick={() => open('edit')}
-            autoFocus={returnFocus === 'edit'}
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            className="card-move"
-            aria-label={`Move card ${card.title}`}
-            onClick={() => open('move')}
-            autoFocus={returnFocus === 'move'}
-          >
-            Move
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete card ${card.title}`}
-            onClick={() => open('delete')}
-            autoFocus={returnFocus === 'delete'}
-          >
-            Delete
-          </button>
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                aria-label={`Edit card ${card.title}`}
+                onClick={() => open('edit')}
+                autoFocus={returnFocus === 'edit'}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="card-move"
+                aria-label={`Move card ${card.title}`}
+                onClick={() => open('move')}
+                autoFocus={returnFocus === 'move'}
+              >
+                Move
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete card ${card.title}`}
+                onClick={() => open('delete')}
+                autoFocus={returnFocus === 'delete'}
+              >
+                Delete
+              </button>
+            </>
+          )}
         </div>
       )}
     </li>
