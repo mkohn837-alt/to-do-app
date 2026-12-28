@@ -7,6 +7,8 @@ export default function ListColumn({
   list,
   lists,
   cards, // every card on the board, in order within each list
+  members,
+  canEdit,
   drag, // { cardId, listId, index } while a card is dragged; listId/index is the drop target
   setDrag,
   onRename,
@@ -97,7 +99,7 @@ export default function ListColumn({
           Delete this list and all its cards? This can’t be undone.
         </ConfirmDelete>
       )}
-      {mode === 'view' && (
+      {canEdit && mode === 'view' && (
         <div className="board-actions">
           <button
             type="button"
@@ -131,6 +133,8 @@ export default function ListColumn({
             card={card}
             lists={lists}
             cards={cards}
+            members={members}
+            canEdit={canEdit}
             dragging={drag?.cardId === card.id}
             dropBefore={dropBeforeId === card.id}
             onUpdate={onUpdateCard}
@@ -143,30 +147,32 @@ export default function ListColumn({
         ))}
       </ul>
 
-      <div className="card-add" ref={addRef}>
-        {adding ? (
-          <ListForm
-            label="Card title"
-            maxLength={200}
-            submitLabel="Add card"
-            onSubmit={(title) => onCreateCard(list.id, title)}
-            onCancel={() => {
-              setReturnAddFocus(true);
-              setAdding(false);
-            }}
-          />
-        ) : (
-          <button
-            type="button"
-            className="card-open"
-            aria-label={`Add card to ${list.title}`}
-            onClick={() => setAdding(true)}
-            autoFocus={returnAddFocus}
-          >
-            + Add card
-          </button>
-        )}
-      </div>
+      {canEdit && (
+        <div className="card-add" ref={addRef}>
+          {adding ? (
+            <ListForm
+              label="Card title"
+              maxLength={200}
+              submitLabel="Add card"
+              onSubmit={(title) => onCreateCard(list.id, title)}
+              onCancel={() => {
+                setReturnAddFocus(true);
+                setAdding(false);
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              className="card-open"
+              aria-label={`Add card to ${list.title}`}
+              onClick={() => setAdding(true)}
+              autoFocus={returnAddFocus}
+            >
+              + Add card
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { createAssigneesRouter } from './assignees.js';
 import { createChecklistRouter } from './checklist.js';
+import { createCommentsRouter } from './comments.js';
 import {
   CARD_LABELS,
   parseId,
@@ -14,12 +16,18 @@ import {
 export const CARD_COLUMNS = `
   id, board_id, list_id, title, description, due_date, labels, position, created_at, updated_at,
   (SELECT COUNT(*) FROM checklist_items WHERE card_id = cards.id) AS checklist_total,
-  (SELECT COUNT(*) FROM checklist_items WHERE card_id = cards.id AND completed) AS checklist_done
+  (SELECT COUNT(*) FROM checklist_items WHERE card_id = cards.id AND completed) AS checklist_done,
+  (SELECT json_group_array(user_id ORDER BY user_id) FROM card_assignees
+   WHERE card_id = cards.id) AS assignees
 `;
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
-/** Turns a CARD_COLUMNS row into its API form: labels are stored as a JSON array. */
-export const toCard = (row) => ({ ...row, labels: JSON.parse(row.labels) });
+/** Turns a CARD_COLUMNS row into its API form: labels and assignees arrive as JSON arrays. */
+export const toCard = (row) => ({
+  ...row,
+  labels: JSON.parse(row.labels),
+  assignees: JSON.parse(row.assignees),
+});
 
 /** Stored in palette order without repeats, so the same set of labels always looks the same. */
 const serializeLabels = (labels) =>
@@ -27,7 +35,7 @@ const serializeLabels = (labels) =>
 
 /**
  * Mounted by the lists router at /:listId/cards, after it has checked authentication, board
- * ownership and that the list is on the board (req.list). Every statement is scoped by list_id,
+ * membership and role, and that the list is on the board (req.list). Every statement is scoped by list_id,
  * so a card in another list looks like a missing one.
  * Positions are kept contiguous (0..n-1) within a list.
  */
@@ -80,6 +88,8 @@ export function createCardsRouter({ db }) {
     next();
   });
 
+  router.use('/:cardId/assignees', createAssigneesRouter({ db }));
+  router.use('/:cardId/comments', createCommentsRouter({ db }));
   router.use('/:cardId/checklist', createChecklistRouter({ db }));
 
   router.get('/', (req, res) => {

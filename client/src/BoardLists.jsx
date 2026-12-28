@@ -12,7 +12,7 @@ function placeCard(cards, card, index) {
   return rest;
 }
 
-export default function BoardLists({ boardId, initialLists, initialCards }) {
+export default function BoardLists({ boardId, initialLists, initialCards, members, canEdit }) {
   const [lists, setLists] = useState(initialLists);
   const [cards, setCards] = useState(initialCards);
   const [adding, setAdding] = useState(false);
@@ -120,6 +120,34 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
     },
   };
 
+  const comments = {
+    list: async (cardId) => {
+      const listId = listOf(cardId);
+      return (await enqueue(() => api.comments.list(boardId, listId, cardId))).comments;
+    },
+    add: async (cardId, body) => {
+      const listId = listOf(cardId);
+      return (await enqueue(() => api.comments.create(boardId, listId, cardId, body))).comment;
+    },
+  };
+
+  const assignCard = async (cardId, userId, assigned) => {
+    const listId = listOf(cardId);
+    const mark = (on) =>
+      patchCard(cardId, (c) => {
+        const others = c.assignees.filter((id) => id !== userId);
+        return { assignees: on ? [...others, userId] : others };
+      });
+    mark(assigned);
+    const save = assigned ? api.assignees.add : api.assignees.remove;
+    try {
+      await enqueue(() => save(boardId, listId, cardId, userId));
+    } catch (err) {
+      mark(!assigned);
+      throw err;
+    }
+  };
+
   const openCard = cards.find((c) => c.id === openCardId);
 
   const moveCard = async (id, listId, index, { focus = false } = {}) => {
@@ -155,6 +183,8 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
             list={list}
             lists={lists}
             cards={cards}
+            members={members}
+            canEdit={canEdit}
             drag={drag}
             setDrag={setDrag}
             onRename={renameList}
@@ -166,34 +196,40 @@ export default function BoardLists({ boardId, initialLists, initialCards }) {
             onOpenCard={setOpenCardId}
           />
         ))}
-        <li className="list-add" ref={addRef}>
-          {adding ? (
-            <ListForm
-              submitLabel="Add list"
-              onSubmit={createList}
-              onCancel={() => {
-                setReturnFocus(true);
-                setAdding(false);
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              className="list-open"
-              onClick={() => setAdding(true)}
-              autoFocus={returnFocus}
-            >
-              + Add list
-            </button>
-          )}
-        </li>
+        {canEdit && (
+          <li className="list-add" ref={addRef}>
+            {adding ? (
+              <ListForm
+                submitLabel="Add list"
+                onSubmit={createList}
+                onCancel={() => {
+                  setReturnFocus(true);
+                  setAdding(false);
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="list-open"
+                onClick={() => setAdding(true)}
+                autoFocus={returnFocus}
+              >
+                + Add list
+              </button>
+            )}
+          </li>
+        )}
       </ul>
       {openCard && (
         <CardDialog
           key={openCard.id}
           card={openCard}
           onUpdate={updateCard}
+          members={members}
+          canEdit={canEdit}
           checklist={checklist}
+          comments={comments}
+          onAssign={assignCard}
           onClose={() => setOpenCardId(null)}
         />
       )}
