@@ -11,7 +11,7 @@ import {
 const COLUMNS = 'id, board_id, invited_email, role, invited_by, status, created_at';
 
 /** Mounted at /api/boards/:boardId/invites: the owner's side. */
-export function createBoardInvitesRouter({ db, requireAuth }) {
+export function createBoardInvitesRouter({ db, requireAuth, notifier }) {
   const pendingInvites = db.prepare(
     `SELECT ${COLUMNS} FROM board_invites WHERE board_id = ? AND status = 'pending' ORDER BY id`,
   );
@@ -27,6 +27,7 @@ export function createBoardInvitesRouter({ db, requireAuth }) {
        WHERE m.board_id = ? AND u.email = ?`,
     )
     .pluck();
+  const findUserId = db.prepare('SELECT id FROM users WHERE email = ?').pluck();
   const insertInvite = db.prepare(`
     INSERT INTO board_invites (board_id, invited_email, role, invited_by) VALUES (?, ?, ?, ?)
     RETURNING ${COLUMNS}
@@ -56,6 +57,16 @@ export function createBoardInvitesRouter({ db, requireAuth }) {
       return res.status(409).json({ error: 'This person already has a pending invite.' });
     }
     const invite = insertInvite.get(req.boardId, email, body.role, req.user.id);
+    // Without an account there is nobody to notify yet; the invite is on their boards page later.
+    const inviteeId = findUserId.get(email);
+    if (inviteeId) {
+      notifier.notify([inviteeId], {
+        actorId: req.user.id,
+        boardId: req.boardId,
+        type: 'invite',
+        message: `${req.user.email} invited you to “${req.board.title}” as ${body.role}.`,
+      });
+    }
     res.status(201).json({ invite });
   });
 
@@ -70,7 +81,7 @@ export function createBoardInvitesRouter({ db, requireAuth }) {
 }
 
 /** Mounted at /api/invites: pending invites addressed to the current user. */
-export function createInvitesRouter({ db, requireAuth }) {
+export function createInvitesRouter({ db, requireAuth, realtime }) {
   const findBoard = createFindBoard(db);
   const select = `
     SELECT i.id, i.board_id, b.title AS board_title, i.role, u.email AS invited_by_email,
@@ -108,6 +119,11 @@ export function createInvitesRouter({ db, requireAuth }) {
 
   router.post('/:inviteId/accept', (req, res) => {
     acceptInvite(req.invite, req.user.id);
+    realtime.broadcast(req.invite.board_id, {
+      type: 'member.added',
+      actor_id: req.user.id,
+      user_id: req.user.id,
+    });
     res.json({ board: findBoard(req.invite.board_id, req.user.id) });
   });
 

@@ -26,7 +26,8 @@ export default function MembersDialog({ board, members, setMembers, onClose }) {
     return () => {
       active = false;
     };
-  }, [board.id, canManage]);
+    // Members changing may mean that an invite was accepted.
+  }, [board.id, canManage, members]);
 
   const changeRole = async (userId, next) => {
     const { member } = await api.members.setRole(board.id, userId, next);

@@ -9,7 +9,7 @@ const COLUMNS = 'id, owner_id, title, cover_color, created_at, updated_at';
  * Boards are visible to their members, and carry the current user's role. A board the user isn't
  * a member of looks like a missing one; only the owner can change or delete a board.
  */
-export function createBoardsRouter({ db, requireAuth }) {
+export function createBoardsRouter({ db, requireAuth, realtime, notifier }) {
   const findBoard = createFindBoard(db);
   const listBoards = db.prepare(`
     SELECT b.id, b.owner_id, b.title, b.cover_color, b.created_at, b.updated_at, m.role
@@ -84,11 +84,17 @@ export function createBoardsRouter({ db, requireAuth }) {
     if (error) return res.status(400).json({ error });
 
     updateBoard.run(title?.trim() ?? null, cover ?? null, req.board.id);
+    realtime.broadcast(req.board.id, { type: 'board.updated', actor_id: req.user.id });
     res.json({ board: findBoard(req.board.id, req.user.id) });
   });
 
   router.delete('/:id', requireOwner, (req, res) => {
+    const notified = notifier.boardRecipients(req.board.id);
     deleteBoard.run(req.board.id);
+    realtime.broadcast(req.board.id, { type: 'board.deleted', actor_id: req.user.id });
+    realtime.dropSubscriptions(req.board.id);
+    // The board's notifications went with it.
+    notified.forEach(notifier.sendUpdated);
     res.status(204).end();
   });
 

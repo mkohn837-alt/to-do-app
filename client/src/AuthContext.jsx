@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setSessionExpiredHandler } from './api.js';
+import { startRealtime } from './realtime.js';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +16,10 @@ export function AuthProvider({ children }) {
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
+
+  // One live connection per signed-in user.
+  const userId = user?.id;
+  useEffect(() => (userId ? startRealtime() : undefined), [userId]);
 
   const login = useCallback(async (email, password) => {
     const { user } = await api.login(email, password);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ConfirmDelete from './ConfirmDelete.jsx';
 import RoleBadge from './RoleBadge.jsx';
 
@@ -8,6 +8,9 @@ export default function MemberRow({ member, isYou, canManage, onChangeRole, onRe
   const [confirming, setConfirming] = useState(false);
   const [returnFocus, setReturnFocus] = useState(false);
   const [error, setError] = useState('');
+
+  // The role may also be changed from another page.
+  useEffect(() => setRole(member.role), [member.role]);
 
   const changeRole = async (next) => {
     setRole(next);

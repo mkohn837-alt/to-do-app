@@ -39,7 +39,7 @@ const serializeLabels = (labels) =>
  * so a card in another list looks like a missing one.
  * Positions are kept contiguous (0..n-1) within a list.
  */
-export function createCardsRouter({ db }) {
+export function createCardsRouter({ db, realtime, notifier }) {
   const allCards = db.prepare(
     `SELECT ${CARD_COLUMNS} FROM cards WHERE list_id = ? ORDER BY position, id`,
   );
@@ -79,6 +79,15 @@ export function createCardsRouter({ db }) {
     shiftCards.run({ listId: card.list_id, by: -1, from: card.position + 1 });
   });
 
+  /** Announces a change to a card, or to something on it, to everyone viewing the board. */
+  const broadcast = (req, type, card = req.card) =>
+    realtime.broadcast(req.boardId, {
+      type,
+      actor_id: req.user.id,
+      list_id: card.list_id,
+      card_id: card.id,
+    });
+
   const router = Router();
 
   router.param('cardId', (req, res, next, value) => {
@@ -88,9 +97,9 @@ export function createCardsRouter({ db }) {
     next();
   });
 
-  router.use('/:cardId/assignees', createAssigneesRouter({ db }));
-  router.use('/:cardId/comments', createCommentsRouter({ db }));
-  router.use('/:cardId/checklist', createChecklistRouter({ db }));
+  router.use('/:cardId/assignees', createAssigneesRouter({ db, broadcast, notifier }));
+  router.use('/:cardId/comments', createCommentsRouter({ db, broadcast, notifier }));
+  router.use('/:cardId/checklist', createChecklistRouter({ db, broadcast }));
 
   router.get('/', (req, res) => {
     res.json({ cards: allCards.all(req.list.id).map(toCard) });
@@ -114,6 +123,7 @@ export function createCardsRouter({ db }) {
       dueDate: body.due_date ?? null,
       labels: serializeLabels(body.labels ?? []),
     });
+    broadcast(req, 'card.created', card);
     res.status(201).json({ card: toCard(card) });
   });
 
@@ -152,11 +162,14 @@ export function createCardsRouter({ db }) {
       if (changesList) changes.list_id = listId;
     }
 
-    res.json({ card: toCard(saveCard(req.card, changes)) });
+    const card = saveCard(req.card, changes);
+    broadcast(req, 'card.updated', card);
+    res.json({ card: toCard(card) });
   });
 
   router.delete('/:cardId', (req, res) => {
     deleteCard(req.card);
+    broadcast(req, 'card.deleted');
     res.status(204).end();
   });
 

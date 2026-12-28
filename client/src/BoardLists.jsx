@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from './api.js';
 import CardDialog from './CardDialog.jsx';
 import ListColumn from './ListColumn.jsx';
 import ListForm from './ListForm.jsx';
+import { useBoardEvents } from './realtime.js';
 
 /** Puts a card at an index within its list. Only the order within each list is meaningful. */
 function placeCard(cards, card, index) {
@@ -12,7 +14,14 @@ function placeCard(cards, card, index) {
   return rest;
 }
 
-export default function BoardLists({ boardId, initialLists, initialCards, members, canEdit }) {
+export default function BoardLists({
+  boardId,
+  initialLists,
+  initialCards,
+  initiallyStale,
+  members,
+  canEdit,
+}) {
   const [lists, setLists] = useState(initialLists);
   const [cards, setCards] = useState(initialCards);
   const [adding, setAdding] = useState(false);
@@ -25,6 +34,17 @@ export default function BoardLists({ boardId, initialLists, initialCards, member
   const addRef = useRef(null);
   const focusCardId = useRef(null);
   const queue = useRef(Promise.resolve());
+  const requests = useRef(0); // how many requests this page has queued, besides refreshes
+  const refreshQueued = useRef(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedCardId = searchParams.get('card');
+
+  // A notification links to its card with ?card=. Clearing it lets the same link work again.
+  useEffect(() => {
+    if (!linkedCardId) return;
+    setOpenCardId(Number(linkedCardId));
+    setSearchParams({}, { replace: true });
+  }, [linkedCardId]);
 
   // Each new column pushes the open form sideways; keep it on screen.
   useEffect(() => {
@@ -40,19 +60,53 @@ export default function BoardLists({ boardId, initialLists, initialCards, member
 
   // Moves show up before they are saved, so later changes must wait for them: a card's URL
   // includes its list, and positions depend on what came before.
-  const enqueue = (request) => {
+  const addToQueue = (request) => {
     const result = queue.current.then(request);
     queue.current = result.catch(() => {});
     return result;
   };
+  const enqueue = (request) => {
+    requests.current += 1;
+    return addToQueue(request);
+  };
+
+  /** Catches up with changes made elsewhere. Any number of calls while one waits count as one. */
+  const refresh = async () => {
+    if (refreshQueued.current) return;
+    refreshQueued.current = true;
+    let before;
+    try {
+      const [{ lists: newLists }, { cards: newCards }] = await addToQueue(() => {
+        refreshQueued.current = false;
+        before = requests.current;
+        return Promise.all([api.lists.list(boardId), api.cards.list(boardId)]);
+      });
+      // Something was changed here meanwhile and may already be showing; don't undo it.
+      if (requests.current !== before) return refresh();
+      setLists(newLists);
+      setCards(newCards);
+      setDrag((d) => (d && newCards.some((c) => c.id === d.cardId) ? d : null));
+    } catch {
+      // Keep what is shown. Reconnecting refreshes it again, and BoardView handles lost access.
+    }
+  };
+
+  useEffect(() => {
+    if (initiallyStale) refresh();
+  }, []);
+
+  useBoardEvents([boardId], ({ type }) => {
+    // Removing a member also unassigns them.
+    if (/^(list|card|checklist|assignee)\.|^(subscribed|member\.removed)$/.test(type)) refresh();
+  });
 
   const createList = async (title) => {
-    const { list } = await api.lists.create(boardId, { title });
+    const { list } = await enqueue(() => api.lists.create(boardId, { title }));
     setLists((all) => [...all, list]);
   };
 
   const renameList = async (id, title) => {
-    const { list } = await api.lists.update(boardId, id, { title });
+    const { list } = await enqueue(() => api.lists.update(boardId, id, { title }));
     setLists((all) => all.map((l) => (l.id === id ? list : l)));
   };
 
@@ -152,6 +206,7 @@ export default function BoardLists({ boardId, initialLists, initialCards, member
 
   const moveCard = async (id, listId, index, { focus = false } = {}) => {
     const card = cards.find((c) => c.id === id);
+    if (!card) return; // deleted by someone else meanwhile
     const from = cards.filter((c) => c.list_id === card.list_id).indexOf(card);
     if (card.list_id === listId && from === index) return;
 
@@ -162,8 +217,8 @@ export default function BoardLists({ boardId, initialLists, initialCards, member
       await enqueue(() =>
         api.cards.update(boardId, card.list_id, id, { list_id: listId, position: index }),
       );
-      const { title } = lists.find((l) => l.id === listId);
-      setStatus(`Moved ${card.title} to ${title}, position ${index + 1}.`);
+      const list = lists.find((l) => l.id === listId);
+      setStatus(`Moved ${card.title} to ${list?.title}, position ${index + 1}.`);
     } catch (err) {
       setError(`Couldn’t move “${card.title}”: ${err.message}`);
       // Go back to what the server has; if that fails too, the message above still stands.

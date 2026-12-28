@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:3001' },
+    // The object form keeps the browser's Host header, which the server compares with Origin
+    // before accepting a WebSocket.
+    proxy: { '/api': { target: 'http://localhost:3001', ws: true } },
   },
 });

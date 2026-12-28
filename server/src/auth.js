@@ -31,19 +31,25 @@ export function createAuth({ db, jwtSecret, secureCookies, rateLimitMax = 20 }) 
     res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: TOKEN_TTL_SECONDS * 1000 });
   }
 
+  /** Checks a session token: its user and expiry time (in ms), or null if it isn't valid. */
+  function authenticate(token) {
+    if (!token) return null;
+    let payload;
+    try {
+      payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+    } catch {
+      return null;
+    }
+    const user = findById.get(Number(payload.sub));
+    return user ? { user, expiresAt: payload.exp * 1000 } : null;
+  }
+
   /** Middleware: attaches req.user or responds 401. */
   function requireAuth(req, res, next) {
-    const token = req.cookies?.[COOKIE_NAME];
-    if (!token) return res.status(401).json({ error: 'Not authenticated.' });
-    try {
-      const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
-      const user = findById.get(Number(payload.sub));
-      if (!user) return res.status(401).json({ error: 'Not authenticated.' });
-      req.user = user;
-      next();
-    } catch {
-      return res.status(401).json({ error: 'Not authenticated.' });
-    }
+    const session = authenticate(req.cookies?.[COOKIE_NAME]);
+    if (!session) return res.status(401).json({ error: 'Not authenticated.' });
+    req.user = session.user;
+    next();
   }
 
   const limiter = rateLimit({
@@ -102,5 +108,5 @@ export function createAuth({ db, jwtSecret, secureCookies, rateLimitMax = 20 }) 
     res.json({ user: req.user });
   });
 
-  return { router, requireAuth };
+  return { router, authenticate, requireAuth };
 }

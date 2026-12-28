@@ -11,7 +11,7 @@ const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
  * every statement is scoped by board_id, so lists on other boards look like missing ones.
  * Positions are kept contiguous (0..n-1) within a board.
  */
-export function createListsRouter({ db, requireAuth }) {
+export function createListsRouter({ db, requireAuth, realtime, notifier }) {
   const allLists = db.prepare(
     `SELECT ${COLUMNS} FROM lists WHERE board_id = ? ORDER BY position, id`,
   );
@@ -50,6 +50,9 @@ export function createListsRouter({ db, requireAuth }) {
     shiftLists.run({ boardId, by: -1, from: list.position + 1, to: Number.MAX_SAFE_INTEGER });
   });
 
+  const broadcast = (req, type, listId) =>
+    realtime.broadcast(req.boardId, { type, actor_id: req.user.id, list_id: listId });
+
   const router = Router({ mergeParams: true });
   router.use(requireAuth, createRequireBoard(db), requireEditorToWrite);
 
@@ -60,7 +63,7 @@ export function createListsRouter({ db, requireAuth }) {
     next();
   });
 
-  router.use('/:listId/cards', createCardsRouter({ db }));
+  router.use('/:listId/cards', createCardsRouter({ db, realtime, notifier }));
 
   router.get('/', (req, res) => {
     res.json({ lists: allLists.all(req.boardId) });
@@ -71,6 +74,7 @@ export function createListsRouter({ db, requireAuth }) {
     const error = validateNoTransfer(body, 'list') ?? validateListTitle(body.title);
     if (error) return res.status(400).json({ error });
     const list = insertList.get({ boardId: req.boardId, title: body.title.trim() });
+    broadcast(req, 'list.created', list.id);
     res.status(201).json({ list });
   });
 
@@ -88,11 +92,13 @@ export function createListsRouter({ db, requireAuth }) {
     if (error) return res.status(400).json({ error });
 
     const list = saveList(req.list, title?.trim() ?? req.list.title, position ?? req.list.position);
+    broadcast(req, 'list.updated', list.id);
     res.json({ list });
   });
 
   router.delete('/:listId', (req, res) => {
     deleteList(req.list);
+    broadcast(req, 'list.deleted', req.list.id);
     res.status(204).end();
   });
 

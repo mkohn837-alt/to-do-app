@@ -92,6 +92,12 @@ export const api = {
     accept: (id) => request(`/invites/${id}/accept`, { method: 'POST', body: {} }),
     decline: (id) => request(`/invites/${id}/decline`, { method: 'POST', body: {} }),
   },
+  notifications: {
+    list: () => request('/notifications'),
+    unreadCount: () => request('/notifications/unread-count'),
+    markRead: (id) => request(`/notifications/${id}/read`, { method: 'POST', body: {} }),
+    markAllRead: () => request('/notifications/read-all', { method: 'POST', body: {} }),
+  },
   checklist: {
     list: (boardId, listId, cardId) => request(checklistPath(boardId, listId, cardId)),
     create: (boardId, listId, cardId, values) =>

@@ -99,6 +99,23 @@ export function openDb(file = process.env.DATABASE_FILE || 'data.db') {
       created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
     CREATE INDEX IF NOT EXISTS idx_card_comments_card_id ON card_comments(card_id);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      actor_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      board_id     INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+      card_id      INTEGER REFERENCES cards(id) ON DELETE SET NULL,
+      type         TEXT    NOT NULL CHECK (type IN ('invite', 'role', 'assignment', 'comment')),
+      message      TEXT    NOT NULL,
+      read_at      TEXT,
+      created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id, id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_unread
+      ON notifications(recipient_id) WHERE read_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_notifications_board_id ON notifications(board_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_card_id ON notifications(card_id);
   `);
   // Databases created before these columns existed keep their old cards table above.
   addColumnIfMissing(db, 'cards', 'due_date', 'TEXT');

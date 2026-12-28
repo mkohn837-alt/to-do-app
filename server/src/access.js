@@ -14,7 +14,7 @@ export function createFindBoard(db) {
 
 /**
  * Middleware for routers mounted under /:boardId (with mergeParams), after requireAuth.
- * Attaches req.boardId and req.role. A board the user isn't a member of looks like a missing one.
+ * Attaches req.board, req.boardId and req.role. A board the user isn't a member of looks like a missing one.
  */
 export function createRequireBoard(db) {
   const findBoard = createFindBoard(db);
@@ -22,6 +22,7 @@ export function createRequireBoard(db) {
     const id = parseId(req.params.boardId);
     const board = id && findBoard(id, req.user.id);
     if (!board) return res.status(404).json({ error: 'Board not found.' });
+    req.board = board;
     req.boardId = board.id;
     req.role = board.role;
     next();

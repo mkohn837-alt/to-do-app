@@ -4,6 +4,7 @@ import { formatDate } from './CardBadges.jsx';
 import CardComments from './CardComments.jsx';
 import { COVERS } from './covers.js';
 import Modal from './Modal.jsx';
+import { useBoardEvents } from './realtime.js';
 
 /**
  * Card details. Everything except the due date and new text saves right away. Viewers see the
@@ -22,6 +23,8 @@ export default function CardDialog({
   const dueRef = useRef(null);
   const addRef = useRef(null);
   const savedLabels = useRef(card.labels);
+  const savingLabels = useRef(0);
+  const shownDue = useRef(card.due_date ?? ''); // the saved date the input last showed
   const [due, setDue] = useState(card.due_date ?? '');
   const [labels, setLabels] = useState(card.labels);
   const [items, setItems] = useState(null);
@@ -40,6 +43,25 @@ export default function CardDialog({
     };
     // Load once: the parent mounts a new dialog for each card.
   }, []);
+
+  useBoardEvents([card.board_id], ({ type, card_id: cardId }) => {
+    if (type !== 'subscribed' && !(type.startsWith('checklist.') && cardId === card.id)) return;
+    // If this fails, what is shown stays until the next change.
+    checklist.list(card.id).then(setItems, () => {});
+  });
+
+  // Follow changes made elsewhere, except over a date being entered or labels being saved.
+  useEffect(() => {
+    const saved = card.due_date ?? '';
+    const previous = shownDue.current;
+    shownDue.current = saved;
+    setDue((current) => (current === previous ? saved : current));
+  }, [card.due_date]);
+  useEffect(() => {
+    if (savingLabels.current) return;
+    savedLabels.current = card.labels;
+    setLabels(card.labels);
+  }, [card.labels]);
 
   const saveDue = async (value) => {
     if (saving) return;
@@ -66,6 +88,7 @@ export default function CardDialog({
     const next = labels.includes(id) ? labels.filter((l) => l !== id) : [...labels, id];
     setLabels(next);
     setError(null);
+    savingLabels.current += 1;
     try {
       await onUpdate(card.id, { labels: next });
       savedLabels.current = next;
@@ -73,6 +96,7 @@ export default function CardDialog({
       setLabels(savedLabels.current);
       setError({ section: 'labels', message: err.message });
     }
+    savingLabels.current -= 1;
   };
 
   const addItem = async (e) => {

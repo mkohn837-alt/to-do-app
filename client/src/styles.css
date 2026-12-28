@@ -52,6 +52,32 @@ button:focus-visible, a:focus-visible { outline: 2px solid #3b82f6; outline-offs
 }
 .topbar button { flex: none; padding: 0.35rem 0.75rem; font-size: 0.875rem; }
 
+/* Notification bell */
+.topbar { position: relative; z-index: 10; }
+.bell { flex: none; }
+.topbar .bell-button { position: relative; display: grid; padding: 0.35rem 0.5rem; }
+.bell-badge {
+  position: absolute; top: -0.35rem; right: -0.35rem; min-width: 1.15rem; padding: 0 0.25rem;
+  border-radius: 999px; background: #c9372c; color: #fff; font-size: 0.7rem; line-height: 1.15rem;
+}
+.bell-panel {
+  position: absolute; top: calc(100% + 0.25rem); right: 1rem; width: min(360px, calc(100vw - 2rem));
+  max-height: min(28rem, calc(100vh - 5rem)); overflow-y: auto; padding: 0.75rem;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 30px rgba(9, 30, 66, 0.35);
+}
+.bell-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2rem; margin-bottom: 0.5rem; }
+.bell-top h2 { margin: 0; font-size: 1rem; }
+.bell-panel p { margin: 0; font-size: 0.9rem; }
+.bell-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; grid-template-columns: minmax(0, 1fr); }
+.topbar .bell-item {
+  width: 100%; display: grid; gap: 0.15rem; padding: 0.5rem 0.6rem; text-align: left;
+  background: transparent; color: #1f2937; font-weight: 400;
+}
+.topbar .bell-item:hover { background: #e9ebee; }
+.topbar .bell-unread { background: #e8f0fe; font-weight: 600; }
+.topbar .bell-unread:hover { background: #d5e3fc; }
+.bell-item time { color: #4b5563; font-size: 0.75rem; font-weight: 400; }
+
 /* Board picker */
 .boards-page { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem; }
 .boards-page h1 { margin: 0 0 1rem; font-size: 1.25rem; }

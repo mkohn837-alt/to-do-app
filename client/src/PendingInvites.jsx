@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { useRealtime } from './realtime.js';
 import { ROLE_LABELS } from './RoleBadge.jsx';
 
 /** Invites waiting for the current user's answer. Shows nothing when there are none. */
@@ -8,16 +9,28 @@ export default function PendingInvites({ onAccepted, onAnswered }) {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const lastLoad = useRef(0);
+
+  const load = () => {
+    lastLoad.current += 1;
+    const id = lastLoad.current;
+    const isLatest = () => id === lastLoad.current;
     api.invites
       .list()
-      .then(({ invites }) => active && setInvites(invites))
-      .catch((err) => active && setError(`Couldn’t load your invites: ${err.message}`));
+      .then(({ invites }) => isLatest() && setInvites(invites))
+      .catch((err) => isLatest() && setError(`Couldn’t load your invites: ${err.message}`));
+  };
+
+  useEffect(() => {
+    load();
     return () => {
-      active = false;
+      lastLoad.current += 1; // ignore the answer
     };
   }, []);
+
+  useRealtime(({ type, notification }) => {
+    if (type === 'connected' || notification?.type === 'invite') load();
+  });
 
   const answer = async (invite, accept) => {
     if (busyId) return;
@@ -26,6 +39,7 @@ export default function PendingInvites({ onAccepted, onAnswered }) {
     try {
       if (accept) onAccepted((await api.invites.accept(invite.id)).board);
       else await api.invites.decline(invite.id);
+      lastLoad.current += 1; // an answer on its way may still include this invite
       setInvites((all) => all.filter((i) => i.id !== invite.id));
       onAnswered(); // the focused button is gone with its invite
     } catch (err) {

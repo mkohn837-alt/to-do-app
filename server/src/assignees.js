@@ -6,7 +6,7 @@ import { parseId, validateNoTransfer } from './validation.js';
  * role, and the card in the URL have been checked (req.card). Cards list their assignees' user
  * ids, so there is no separate GET.
  */
-export function createAssigneesRouter({ db }) {
+export function createAssigneesRouter({ db, broadcast, notifier }) {
   const isMember = db
     .prepare('SELECT 1 FROM board_members WHERE board_id = ? AND user_id = ?')
     .pluck();
@@ -18,7 +18,7 @@ export function createAssigneesRouter({ db }) {
 
   const router = Router();
 
-  // Assigning someone twice is harmless.
+  // Assigning someone twice is harmless, and only the first time is announced.
   router.post('/', (req, res) => {
     const body = req.body ?? {};
     const { user_id: userId } = body;
@@ -29,7 +29,16 @@ export function createAssigneesRouter({ db }) {
       error = 'Only members of this board can be assigned.';
     }
     if (error) return res.status(400).json({ error });
-    assign.run(req.card.id, userId);
+    if (assign.run(req.card.id, userId).changes) {
+      broadcast(req, 'assignee.added');
+      notifier.notify([userId], {
+        actorId: req.user.id,
+        boardId: req.boardId,
+        cardId: req.card.id,
+        type: 'assignment',
+        message: `${req.user.email} assigned you to “${req.card.title}” on “${req.board.title}”.`,
+      });
+    }
     res.json({ assignees: assignees.all(req.card.id) });
   });
 
@@ -37,6 +46,7 @@ export function createAssigneesRouter({ db }) {
     const id = parseId(req.params.userId);
     const removed = id && unassign.run(req.card.id, id).changes;
     if (!removed) return res.status(404).json({ error: 'Assignee not found.' });
+    broadcast(req, 'assignee.removed');
     res.status(204).end();
   });
 

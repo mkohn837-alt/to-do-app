@@ -6,7 +6,7 @@ import { parseId, validateNoTransfer, validateRole } from './validation.js';
  * Mounted at /api/boards/:boardId/members. Every member can see who else is on the board; only
  * the owner can change that. A board has exactly one owner, whose membership is fixed.
  */
-export function createMembersRouter({ db, requireAuth }) {
+export function createMembersRouter({ db, requireAuth, realtime, notifier }) {
   const select = `
     SELECT m.user_id, u.email, m.role, m.created_at
     FROM board_members m JOIN users u ON u.id = m.user_id
@@ -26,6 +26,13 @@ export function createMembersRouter({ db, requireAuth }) {
     removeAssignments.run(userId, boardId);
     removeMember.run(boardId, userId);
   });
+
+  const broadcast = (req, type) =>
+    realtime.broadcast(req.boardId, {
+      type,
+      actor_id: req.user.id,
+      user_id: req.member.user_id,
+    });
 
   const router = Router({ mergeParams: true });
   router.use(requireAuth, createRequireBoard(db));
@@ -50,7 +57,16 @@ export function createMembersRouter({ db, requireAuth }) {
       validateRole(body.role) ??
       (req.member.role === 'owner' ? "The owner's role cannot be changed." : null);
     if (error) return res.status(400).json({ error });
-    updateRole.run(body.role, req.boardId, req.member.user_id);
+    if (body.role !== req.member.role) {
+      updateRole.run(body.role, req.boardId, req.member.user_id);
+      broadcast(req, 'member.updated');
+      notifier.notify([req.member.user_id], {
+        actorId: req.user.id,
+        boardId: req.boardId,
+        type: 'role',
+        message: `${req.user.email} changed your role on “${req.board.title}” to ${body.role}.`,
+      });
+    }
     res.json({ member: findMember.get(req.boardId, req.member.user_id) });
   });
 
@@ -59,6 +75,9 @@ export function createMembersRouter({ db, requireAuth }) {
       return res.status(400).json({ error: 'The owner cannot be removed from the board.' });
     }
     deleteMember(req.boardId, req.member.user_id);
+    // The person removed hears about it too, as the last event they get from this board.
+    broadcast(req, 'member.removed');
+    realtime.dropSubscriptions(req.boardId, req.member.user_id);
     res.status(204).end();
   });
 

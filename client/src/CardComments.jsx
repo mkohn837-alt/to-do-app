@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBoardEvents } from './realtime.js';
 
 const formatTime = (iso) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -21,6 +22,12 @@ export default function CardComments({ card, canEdit, comments }) {
     };
     // Load once: the dialog is mounted anew for each card.
   }, []);
+
+  useBoardEvents([card.board_id], ({ type, card_id: cardId }) => {
+    if (type !== 'subscribed' && !(type === 'comment.created' && cardId === card.id)) return;
+    // If this fails, what is shown stays until the next change.
+    comments.list(card.id).then(setItems, () => {});
+  });
 
   const submit = async (e) => {
     e.preventDefault();

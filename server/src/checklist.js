@@ -12,7 +12,7 @@ const toItem = (row) => ({ ...row, completed: row.completed === 1 });
  * by card_id, so an item on another card looks like a missing one.
  * Positions are kept contiguous (0..n-1) within a card.
  */
-export function createChecklistRouter({ db }) {
+export function createChecklistRouter({ db, broadcast }) {
   const allItems = db.prepare(
     `SELECT ${COLUMNS} FROM checklist_items WHERE card_id = ? ORDER BY position, id`,
   );
@@ -67,6 +67,7 @@ export function createChecklistRouter({ db }) {
     const error = validateItemTransfer(body) ?? validateChecklistText(body.text);
     if (error) return res.status(400).json({ error });
     const item = insertItem.get({ cardId: req.card.id, text: body.text.trim() });
+    broadcast(req, 'checklist.created');
     res.status(201).json({ item: toItem(item) });
   });
 
@@ -90,11 +91,14 @@ export function createChecklistRouter({ db }) {
     if (text !== undefined) changes.text = text.trim();
     if (completed !== undefined) changes.completed = completed ? 1 : 0;
     if (position !== undefined) changes.position = position;
-    res.json({ item: toItem(saveItem(req.item, changes)) });
+    const item = saveItem(req.item, changes);
+    broadcast(req, 'checklist.updated');
+    res.json({ item: toItem(item) });
   });
 
   router.delete('/:itemId', (req, res) => {
     deleteItem(req.item);
+    broadcast(req, 'checklist.deleted');
     res.status(204).end();
   });
 
